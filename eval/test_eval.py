@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """python3 eval/test_eval.py: checks report.py and ingest-runs.py on temp dirs only."""
-import json, subprocess, sys, tempfile
+import json, os, subprocess, sys, tempfile
 from pathlib import Path
 
 here = Path(__file__).parent
@@ -83,4 +83,23 @@ with tempfile.TemporaryDirectory() as c, tempfile.TemporaryDirectory() as d:
     assert (s["pr"], s["scope"], s["angles"], s["no_subagents"]) == (9, "none", [], False), s
     assert "added 0, skipped 2 existing" in run("ingest-runs.py", "--cache", c, "--data", d)
     assert len((Path(d) / "runs.jsonl").read_text().splitlines()) == 2
+
+# pr-review-post: Codex can pass JSON as argv; interactive callers can still use stdin
+with tempfile.TemporaryDirectory() as t:
+    d = Path(t)
+    gh = d / "gh"
+    gh.write_text("""#!/bin/sh
+if [ "$2" = user ]; then echo me
+elif [ "$2" = -X ]; then cat >/dev/null; echo '{"state":"PENDING","id":1,"html_url":"https://example.test/review"}'
+else echo 'other abcdef1234567890'
+fi
+""")
+    gh.chmod(0o755)
+    url = "https://github.com/o/r/pull/1"
+    payload = json.dumps({"commit_id": "abcdef1", "body": "ok", "comments": []})
+    env = {**os.environ, "PATH": f"{d}:{os.environ['PATH']}", "PR_REVIEW_URL": url}
+    post = str(here.parent / "bin/pr-review-post")
+    for args, stdin in [([post, url, payload], None), ([post, url], payload)]:
+        result = subprocess.run(args, input=stdin, capture_output=True, text=True, env=env, check=True)
+        assert "pending review 1" in result.stdout
 print("ok")
