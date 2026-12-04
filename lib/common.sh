@@ -84,12 +84,12 @@ agent_run() {
   codex)
     local args=(--json -o "$out.last" --skip-git-repo-check -c 'approval_policy="never"')
     # sandbox via -c: `codex exec resume` takes no -s / --add-dir
-    local eph=(); [[ $mode == review ]] && eph=(--ephemeral)   # reviews are never resumed
     if [[ $mode == review ]]; then args+=(-c 'sandbox_mode="read-only"')
     else args+=(-c 'sandbox_mode="workspace-write"' -c "sandbox_workspace_write.writable_roots=[\"$cache\"]"); fi
     rm -f "$out.last"
     if [[ -n $session ]]; then codex exec resume "${args[@]}" "$session" "$prompt"
-    else codex exec "${eph[@]}" "${args[@]}" "$prompt"; fi </dev/null >"$out.jsonl" 2>"$out.err"
+    # not --ephemeral, even for reviews: subagents fork their context from the saved rollout
+    else codex exec "${args[@]}" "$prompt"; fi </dev/null >"$out.jsonl" 2>"$out.err"
     [[ -n $session ]] || AGENT_SESSION=$(jq -r 'select(.type == "thread.started") | .thread_id' "$out.jsonl" 2>/dev/null | head -1)
     { cat "$out.last" 2>/dev/null || { echo "no result (see .jsonl)"; tail -5 "$out.err"; }
       jq -r 'select(.type == "item.completed" and .item.type == "command_execution" and .item.exit_code != 0)
