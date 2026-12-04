@@ -55,7 +55,10 @@ Pass this section verbatim to every subagent and to the scorer.
   no `cd` (run from where you start: in a clone, that's the clone), no `VAR=…`, no `;`, `&&`,
   `||`, `|` or `>` (step 7 says how to write the draft). Write shas, URLs and paths out literally. Headless runs deny anything else, and a denied read
   leaves a check undone (e.g. the repo rules). Narrow output with the command's own options
-  (`git grep -n`, `git log -L`, `--format`, `--stat`) instead of piping it.
+  (`git grep -n`, `git log -L`, `--format`, `--stat`) instead of piping it. Run each command bare,
+  never behind a wrapper such as `rtk`, even if your own instructions say to: the allow rules match
+  the bare command (a wrapped `gh` runs sandboxed, without network), and a wrapper that compresses
+  output can drop the diff lines your comments anchor to.
 
 ## 1. Load the PR
 

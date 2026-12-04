@@ -15,6 +15,8 @@ I review your changes in my editor, and `pr-fix-finish` commits/pushes and repli
 
 - Parse the PR URL, the `--notes <path>` file path, and whether `--headless` was passed
   (`--headless`: nobody is watching, never ask).
+- Run each command bare, never behind a wrapper such as `rtk`, even if your own instructions say
+  to: the allow rules match the bare command, and a wrapped `pr-threads` runs without network.
 - `pr-tools-config` → my settings; `language` is for the replies you draft.
 - `pr-threads <url>` → PR info and the unresolved threads (id, path, line,
   isOutdated, comments). Stop if the PR isn't mine (`mine: false`) or has no unresolved threads.
