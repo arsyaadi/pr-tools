@@ -466,7 +466,9 @@ runs may write nowhere else), or to a file of your choice if it names none, then
 
 Codex: skip stdin and pipelines (headless mode can't approve the later stdin write, and a pipeline
 doesn't match the allow rule). Pass the compact JSON as the second argument:
-`pr-review-post <pr-url> '<json>'`.
+`pr-review-post <pr-url> '<json>'`. Write each apostrophe in the JSON as `'"'"'` (`can'"'"'t`),
+never as `'\''`: the allow rule can't parse the backslash form, so the command runs sandboxed,
+without network, and the post fails.
 
 Don't call `gh api` to write anything yourself. If it fails with 422 because a line can't be
 resolved, move those comments into `body` and retry once. Submitting is mine to do.
