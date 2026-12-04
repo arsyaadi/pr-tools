@@ -102,4 +102,37 @@ fi
     for args, stdin in [([post, url, payload], None), ([post, url], payload)]:
         result = subprocess.run(args, input=stdin, capture_output=True, text=True, env=env, check=True)
         assert "pending review 1" in result.stdout
+
+# pr-review-post: comments outside the diff hunks move to the body (only those), 422 shows GitHub's reason
+with tempfile.TemporaryDirectory() as t:
+    d = Path(t)
+    (d / "diff").write_text("diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -10,3 +10,4 @@ f\n x\n+++y\n z\n w\n"
+                            "diff --git a/new.ts b/new.ts\n--- /dev/null\n+++ b/new.ts\n@@ -0,0 +1,5 @@\n+1\n+2\n+3\n+4\n+5\n")
+    gh = d / "gh"
+    gh.write_text(f"""#!/bin/sh
+if [ "$1" = pr ]; then cat {d}/diff
+elif [ "$2" = user ]; then echo me
+elif [ "$2" = -X ]; then cat >{d}/posted; [ -e {d}/fail ] && {{ echo '{{"message":"Unprocessable Entity"}}'; exit 1; }}
+  echo '{{"state":"PENDING","id":1,"html_url":"u"}}'
+else echo 'other abcdef1234567890'
+fi
+""")
+    gh.chmod(0o755)
+    url = "https://github.com/o/r/pull/1"
+    env = {**os.environ, "PATH": f"{d}:{os.environ['PATH']}", "PR_REVIEW_URL": url}
+    foot = "\n\n<sub>🤖 Reviewed with X</sub>"
+    c = lambda path, line, **kw: {"path": path, "line": line, "side": "RIGHT", "body": f"{path}:{line}" + foot, **kw}
+    payload = json.dumps({"commit_id": "abcdef1", "body": "Found 4.\n\n🤖 Reviewed with X", "comments": [
+        c("a.ts", 12), c("a.ts", 53), c("new.ts", 5, start_line=1), c("a.ts", 14, start_line=9), c("gone.ts", 1)]})
+    out = subprocess.run([post, url, payload], capture_output=True, text=True, env=env, check=True).stdout
+    assert "with 2 inline comments, 3 moved to the body" in out, out
+    sent = json.loads((d / "posted").read_text())
+    assert [x["path"] for x in sent["comments"]] == ["a.ts", "new.ts"]
+    body = sent["body"]
+    assert body.startswith("Found 4.") and body.endswith("\n\n🤖 Reviewed with X"), body
+    assert "a.ts:53\n\nhttps://github.com/o/r/blob/abcdef1234567890/a.ts#L53\n" in body, body
+    assert "a.ts#L9-L14" in body and "gone.ts#L1" in body and "<sub>" not in body
+    (d / "fail").touch()
+    r = subprocess.run([post, url, payload], capture_output=True, text=True, env=env)
+    assert r.returncode == 1 and "Unprocessable Entity" in r.stderr, r
 print("ok")

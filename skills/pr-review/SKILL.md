@@ -470,8 +470,10 @@ doesn't match the allow rule). Pass the compact JSON as the second argument:
 never as `'\''`: the allow rule can't parse the backslash form, so the command runs sandboxed,
 without network, and the post fails.
 
-Don't call `gh api` to write anything yourself. If it fails with 422 because a line can't be
-resolved, move those comments into `body` and retry once. Submitting is mine to do.
+Don't call `gh api` to write anything yourself. The script moves any RIGHT-side comment whose lines
+fall outside the diff hunks into `body` (with its permalink) and says how many it moved: count those
+as body notes. If it still fails with 422, its error output names what GitHub rejected: move only
+the comments it names into `body` and retry once; never move the rest. Submitting is mine to do.
 
 ## 8. Hand over
 

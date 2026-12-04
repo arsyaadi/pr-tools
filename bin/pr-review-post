@@ -32,10 +32,38 @@ given=$(jq -r .commit_id <<<"$json")
 json=$(jq -c --arg h "$head" '.commit_id = $h' <<<"$json")
 [[ $me == "$author" ]] && json=$(jq -c '.event = "COMMENT"' <<<"$json")
 
-resp=$(gh api -X POST "repos/$owner/$repo/pulls/$num/reviews" --input - <<<"$json")
+# One RIGHT-side comment outside the diff hunks makes GitHub reject the whole review (422) without
+# saying which, so move just those into the body (before its footer) with a permalink.
+# hunks: [{p: path, s: first, e: last}] of the new side; empty when the diff can't be fetched.
+hunks=$(gh pr diff "$url" | awk '
+  /^diff --git /                { hdr = 1; next }
+  hdr && /^\+\+\+ /             { p = substr($0, 5); sub(/^b\//, "", p); next }
+  /^@@ /                        { hdr = 0; n = split($3, a, ","); s = substr(a[1], 2) + 0; c = n > 1 ? a[2] + 0 : 1
+                                  if (c > 0) printf "%s\t%d\t%d\n", p, s, s + c - 1 }' |
+  jq -Rsc '[split("\n")[] | select(length > 0) | split("\t") | {p: .[0], s: (.[1] | tonumber), e: (.[2] | tonumber)}]') || hunks=
+moved=0
+if [[ -n $hunks ]]; then
+  json=$(jq -c --argjson h "$hunks" --arg blob "https://github.com/$owner/$repo/blob/$head" '
+    def fits: (.side // "RIGHT") != "RIGHT" or .line == null or
+      (. as $c | ($c.start_line // $c.line) as $a | any($h[]; .p == $c.path and .s <= $a and $c.line <= .e));
+    def note: (.body | sub("\\s*<sub>🤖[^\n]*</sub>\\s*$"; "")) + "\n\n" +
+      "\($blob)/\(.path)#L\(.start_line // .line)" + (if .start_line then "-L\(.line)" else "" end);
+    ([.comments // [] | .[] | select(fits | not) | note] | map("\n\n---\n\n" + .) | add // "") as $notes
+    | .moved = ([.comments // [] | .[] | select(fits | not)] | length)
+    | .comments = [.comments // [] | .[] | select(fits)]
+    | .body = (if .body | test("\n\n🤖 [^\n]*\\s*$")
+               then (.body | capture("^(?<a>[\\s\\S]*?)(?<f>\n\n🤖 [^\n]*)\\s*$") | .a + $notes + .f)
+               else .body + $notes end)' <<<"$json")
+  moved=$(jq .moved <<<"$json")
+  json=$(jq -c 'del(.moved)' <<<"$json")
+fi
+
+resp=$(gh api -X POST "repos/$owner/$repo/pulls/$num/reviews" --input - <<<"$json") ||
+  { echo "$resp" >&2; exit 1; }   # gh prints only "HTTP 422"; GitHub's error JSON (stdout) says why
 comments=$(jq '.comments // [] | length' <<<"$json")
+note=$( (( moved )) && echo ", $moved moved to the body (line outside the diff)" || true)
 if [[ $me == "$author" ]]; then
-  jq -r --argjson c "$comments" '"self-review posted (\(.state)) with \($c) inline comments: \(.html_url)"' <<<"$resp"
+  jq -r --argjson c "$comments" --arg n "$note" '"self-review posted (\(.state)) with \($c) inline comments\($n): \(.html_url)"' <<<"$resp"
 else
-  jq -r --argjson c "$comments" '"pending review \(.id) (\(.state)) with \($c) inline comments: \(.html_url)"' <<<"$resp"
+  jq -r --argjson c "$comments" --arg n "$note" '"pending review \(.id) (\(.state)) with \($c) inline comments\($n): \(.html_url)"' <<<"$resp"
 fi
