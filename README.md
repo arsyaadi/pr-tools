@@ -101,8 +101,9 @@ another. Everything runs on the model your agent is set to.
    merged PR, a title matching `PR_SKIP_TITLE`, or a pending review you already have. On a draft it
    asks first.
 2. **Scope.** If you reviewed the PR before, only the commits since your last review are checked
-   (`--full` checks everything). Each of your unresolved comments is marked addressed, still open,
-   changed or no longer relevant in the summary.
+   (`--full` checks everything). Each of your unresolved comments, and each one the author replied
+   to and resolved since your last review, is marked addressed, still open, changed or no longer
+   relevant in the summary. A reply alone, with no new commits, is enough for a re-review.
 3. **Passes.** A short summary of the change goes to every pass, so changes the PR means to make
    aren't flagged. Renames and generated files are skipped. Issues already raised in a thread,
    resolved or not, by anyone, aren't raised again.
@@ -169,7 +170,8 @@ and "Discard pending review"; both ask you to confirm first.
 - **Needs review**: PRs where your review is requested. One you reviewed before is marked
   "re-requested" and its button is "Re-review": it checks the new commits, and the author's replies
   on your open comments (even with no new commits, e.g. when they argue a comment is wrong). A
-  comment it concedes is tagged `[conceded]` in the review body and never brought up again, unless
+  comment the author answered and resolved themself ("fixed in abc123") is checked against the
+  code too, and flagged for you to reopen when the code doesn't back it. A comment it concedes is tagged `[conceded]` in the review body and never brought up again, unless
   you reply in that thread to disagree.
   New commits alone don't list a PR again; the author re-requests your review when it's ready.
 - **Pending reviews**: PRs where you have an unsubmitted review that isn't listed above (for

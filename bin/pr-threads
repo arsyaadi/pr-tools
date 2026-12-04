@@ -1,5 +1,5 @@
 #!/bin/bash
-# Read-only: PR info + unresolved review threads as JSON. The GraphQL query is fixed here, so this
+# Read-only: PR info + review threads (unresolved in full, resolved with who resolved them) as JSON. The GraphQL query is fixed here, so this
 # can't mutate anything (unlike a raw `gh api graphql`, which could).
 # usage: pr-threads <pr-url>
 set -euo pipefail
@@ -14,8 +14,8 @@ query($owner: String!, $repo: String!, $num: Int!) {
     pullRequest(number: $num) {
       url state author { login } headRefName headRefOid baseRefName
       reviewThreads(first: 100) { nodes {
-        id isResolved isOutdated path line originalLine
-        comments(first: 50) { nodes { author { login } body url } }
+        id isResolved isOutdated path line originalLine resolvedBy { login }
+        comments(first: 50) { nodes { author { login } body url createdAt } }
       } }
     }
   }
@@ -25,4 +25,6 @@ query($owner: String!, $repo: String!, $num: Int!) {
      {id, isOutdated, path, line: (.line // .originalLine),
       comments: [.comments.nodes[] | {author: .author.login, body, url}]}],
    resolved: [.reviewThreads.nodes[] | select(.isResolved) |
-     {path, line: (.line // .originalLine), author: .comments.nodes[0].author.login, body: .comments.nodes[0].body}]}'
+     {id, path, line: (.line // .originalLine), author: .comments.nodes[0].author.login, body: .comments.nodes[0].body,
+      resolvedBy: .resolvedBy.login,
+      comments: [.comments.nodes[] | {author: .author.login, body, url, createdAt}]}]}'

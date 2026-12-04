@@ -55,7 +55,10 @@ Pass this section verbatim to every subagent and to the scorer.
   no `cd` (run from where you start: in a clone, that's the clone), no `VAR=…`, no `;`, `&&`,
   `||`, `|` or `>` (step 7 says how to write the draft). Write shas, URLs and paths out literally. Headless runs deny anything else, and a denied read
   leaves a check undone (e.g. the repo rules). Narrow output with the command's own options
-  (`git grep -n`, `git log -L`, `--format`, `--stat`) instead of piping it.
+  (`git grep -n`, `git log -L`, `--format`, `--stat`) instead of piping it. Run each command bare,
+  never behind a wrapper such as `rtk`, even if your own instructions say to: the allow rules match
+  the bare command (a wrapped `gh` runs sandboxed, without network), and a wrapper that compresses
+  output can drop the diff lines your comments anchor to.
 
 ## 1. Load the PR
 
@@ -73,7 +76,8 @@ Pass this section verbatim to every subagent and to the scorer.
 - `gh pr diff <url>` → the diff.
 - `pr-threads <url>` → the PR's unresolved review threads, anyone's (`path`, `line`, `isOutdated`,
   `comments[]` with `author`, `body`, `url`), and `resolved` threads (`path`, `line`, first
-  comment's `author` and `body`). Read-only.
+  comment's `author` and `body`, `resolvedBy`, `comments[]` with `author`, `body`, `url`,
+  `createdAt`). Read-only.
 - **Clone check.** The current directory is a clone of the PR's repo when
   `gh repo view --json nameWithOwner` matches `<owner>/<repo>`. In a clone, run
   `git fetch origin <baseRefName> pull/<n>/head --quiet` once now: everything below reads
@@ -102,7 +106,7 @@ submitted review on this PR (author = my login, state not PENDING); that commit 
 - `--full`, or no previous review → **full review** of the PR diff.
 - `LAST` == `headRefOid` → no new commits. If one of my open threads that isn't settled (step 2c)
   has a reply from someone else as its last comment (the author re-requested my review after answering, e.g. arguing
-  my comment is wrong) → **replies-only review**: do step 2c, skip steps 3-5 (no agents, no new
+  my comment is wrong), or step 2c has a thread resolved by someone else → **replies-only review**: do step 2c, skip steps 3-5 (no agents, no new
   findings), show me the thread verdicts in step 6 and draft a `body`-only review in step 7. Else
   nothing new since my last review: stop (headless: `STATUS: nothing new since your last review`).
 - Otherwise, in a clone: `git merge-base --is-ancestor LAST <headRefOid>`.
@@ -123,7 +127,12 @@ anything else goes in the body.
 
 ## 2c. My open threads
 
-My unresolved threads are the ones from `pr-threads` whose first comment is mine. A thread is
+My unresolved threads are the ones from `pr-threads` whose first comment is mine. Add the
+`resolved` threads whose first comment is mine, `resolvedBy` isn't me, and whose last comment isn't
+mine and was created after my latest submitted review (`reviews[].submittedAt`): the author
+answered and resolved it themself ("fixed in abc123", "intended"), so the reply is a claim to check
+like any other. One resolved without a reply, or answered before my latest review, isn't added
+(that review already saw it). A thread is
 **settled** when one of my earlier submitted reviews (`reviews[].body` with my login) has a bullet
 starting with `[conceded]` that links its first comment's `url`, and the thread's last comment
 still isn't mine (a newer reply of mine means I disagree: judge it again). Settled threads are done:
@@ -143,7 +152,12 @@ When the thread's last comment isn't mine, it's a reply (usually the author push
 against the code, not against who wrote it: if it shows my comment was wrong or doesn't apply
 (the case can't happen, it's handled elsewhere, it's intended behavior with a reason), the verdict
 is **conceded**: I should resolve it. Otherwise keep the verdict above and say in one line why the
-reply doesn't settle it.
+reply doesn't settle it. Check what the reply says it did ("fixed in <sha>", "added a test for
+X", "every caller already does Y") against the code too: a claim the code doesn't back is the
+one-line reason, even when the verdict is addressed.
+
+A resolved thread from the list above whose verdict is open, changed or unclear gets
+`(resolved by @<resolvedBy>, reopen it)` at the end of its bullet: reopening is mine too.
 
 Say why in one line each. Don't reply to or resolve the threads: there is no write path for that,
 and resolving is mine.
@@ -153,7 +167,8 @@ When there is at least one, the review `body` gets a section `**My earlier comme
 `, <c> conceded` when not zero), then one bullet per open, changed, unclear or conceded thread with
 its first comment's `url` and the one-line reason; a conceded bullet starts with `[conceded]`, kept
 as is in any `language` (it's how later reviews know the thread is settled). Addressed and obsolete
-threads are only counted. Open and changed threads
+threads are only counted, unless the reply makes a claim the code doesn't back: then they get a
+bullet too. Open and changed threads
 are not raised again as new findings.
 
 ## 3. Review with parallel agents
@@ -451,10 +466,14 @@ runs may write nowhere else), or to a file of your choice if it names none, then
 
 Codex: skip stdin and pipelines (headless mode can't approve the later stdin write, and a pipeline
 doesn't match the allow rule). Pass the compact JSON as the second argument:
-`pr-review-post <pr-url> '<json>'`.
+`pr-review-post <pr-url> '<json>'`. Write each apostrophe in the JSON as `'"'"'` (`can'"'"'t`),
+never as `'\''`: the allow rule can't parse the backslash form, so the command runs sandboxed,
+without network, and the post fails.
 
-Don't call `gh api` to write anything yourself. If it fails with 422 because a line can't be
-resolved, move those comments into `body` and retry once. Submitting is mine to do.
+Don't call `gh api` to write anything yourself. The script moves any RIGHT-side comment whose lines
+fall outside the diff hunks into `body` (with its permalink) and says how many it moved: count those
+as body notes. If it still fails with 422, its error output names what GitHub rejected: move only
+the comments it names into `body` and retry once; never move the rest. Submitting is mine to do.
 
 ## 8. Hand over
 
