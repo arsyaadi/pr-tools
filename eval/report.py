@@ -140,7 +140,7 @@ def link(u, t): return f'<a href="{e(u)}">{t}</a>' if u else ""
 pct = lambda v: f"{v * 100:.0f}%" if v is not None else "-"
 cost = lambda v: f"${v:.2f}" if v is not None else "-"
 ptile = lambda label, p, sub="", term=None: tile(label, pct(p["value"]), sub or f'{p["valid"]} valid / {p["invalid"]} invalid', term)
-tdt = lambda v: f'<td{tip(v)}>{e(v)}</td>'   # a cell whose value is a glossary term
+tdt = lambda v: f'<td{tip(v)}>{e(v or "")}</td>'   # a cell whose value is a glossary term
 
 vrows = "".join(
     f'<tr><td><code>{e(v)}</code></td><td>{x["findings"]}</td><td>{pct(x["precision"]["value"])}</td><td>{x["runs"]}</td>'
