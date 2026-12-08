@@ -77,6 +77,7 @@ Pass this section verbatim to every subagent and to the scorer.
 - `pr-threads <url>` → the PR's unresolved review threads, anyone's (`path`, `line`, `isOutdated`,
   `comments[]` with `author`, `body`, `url`), and `resolved` threads (`path`, `line`, first
   comment's `author` and `body`, `resolvedBy`, `comments[]` with `author`, `body`, `url`,
+  `createdAt`), and `conversation` (the PR's own comments, last 100: `author`, `body`, `url`,
   `createdAt`). Read-only.
 - **Clone check.** The current directory is a clone of the PR's repo when
   `gh repo view --json nameWithOwner` matches `<owner>/<repo>`. In a clone, run
@@ -106,7 +107,8 @@ submitted review on this PR (author = my login, state not PENDING); that commit 
 - `--full`, or no previous review → **full review** of the PR diff.
 - `LAST` == `headRefOid` → no new commits. If one of my open threads that isn't settled (step 2c)
   has a reply from someone else as its last comment (the author re-requested my review after answering, e.g. arguing
-  my comment is wrong), or step 2c has a thread resolved by someone else → **replies-only review**: do step 2c, skip steps 3-5 (no agents, no new
+  my comment is wrong), someone else left a `conversation` comment after my latest submitted review,
+  or step 2c has a thread resolved by someone else → **replies-only review**: do step 2c, skip steps 3-5 (no agents, no new
   findings), show me the thread verdicts in step 6 and draft a `body`-only review in step 7. Else
   nothing new since my last review: stop (headless: `STATUS: nothing new since your last review`).
 - Otherwise, in a clone: `git merge-base --is-ancestor LAST <headRefOid>`.
@@ -139,6 +141,33 @@ still isn't mine (a newer reply of mine means I disagree: judge it again). Settl
 leave them out of everything below, the counts and bullets included, and out of new findings
 (step 3's already raised list still keeps them from being reported again).
 
+Findings in the `body` of my earlier reviews (outside the diff, or nits listed there) have no
+thread: treat each as one, whose replies are the `conversation` comments by others after that
+review that refer to it (by path, symbol, quote or "the nit"). Authors often answer threads there
+too ("Replies to the nits that are not inline: ..."): a `conversation` comment that refers to a
+thread counts as a reply on it.
+
+**Declined by the author.** A reply (in the thread or `conversation`) in which the author says they
+won't change it, in any wording or language, declines it. Examples from real PRs: "Leaving as is",
+"I'll leave this one as it is", "left as is", "stays as is", "skipped", "Keeping it inline on
+purpose", "on purpose", "by design", "That is intended", "Not changing this in this PR", "this PR
+does not change it", "we keep `docs/` local for now", "Not changed: ...", "intentionally",
+"will be updated in another PR", "won't fix". The same meaning in another language counts too. A
+reason is not required, and the decline isn't judged against the code:
+
+- A nit or a P2-P3 finding the author declined is **settled**, like a conceded one: left out of
+  the bullets, not raised again in this review or any later one, and not described as still open
+  anywhere in the review (the summary included). Count it (`, <d> declined by the author`) only in
+  the first review after the decline (reply `createdAt` after my latest submitted review); after
+  that, leave it out of the counts too.
+- A P0-P1 finding the author declined gets one bullet starting with `[declined]`, kept as is in
+  any `language`, with its `url` and the risk in one line. Once an earlier review of mine has that
+  bullet, it is settled.
+- A partial fix ("partly fixed in ...", "tried the fix, then reverted") is judged on the part
+  left; when the author declines that part, it is declined.
+- A reply that shows my comment wrong (the spec or API contract says otherwise, the case can't
+  happen) is **conceded**, not declined: see below.
+
 For each other thread, read the code it points at on `headRefOid` (`git show <headRefOid>:<path>` in a clone, else the diff)
 and decide:
 
@@ -164,7 +193,8 @@ and resolving is mine.
 
 When there is at least one, the review `body` gets a section `**My earlier comments**` (in
 `language`): `<n> addressed, <m> still open` (plus `, <k> changed`, `, <j> no longer relevant` and
-`, <c> conceded` when not zero), then one bullet per open, changed, unclear or conceded thread with
+`, <c> conceded` and `, <d> declined by the author` when not zero), then one bullet per open,
+changed, unclear or conceded thread and per `[declined]` P0-P1 finding (step 2c) with
 its first comment's `url` and the one-line reason; a conceded bullet starts with `[conceded]`, kept
 as is in any `language` (it's how later reviews know the thread is settled). Addressed and obsolete
 threads are only counted, unless the reply makes a claim the code doesn't back: then they get a
@@ -183,7 +213,8 @@ subagent on a cheaper model is enough, if your agent lets you pick one). Pass th
 changes aren't flagged. Also pass the **already raised** list, which the angles don't report again:
 all unresolved threads (path, line, first comment's body); resolved threads (someone already decided
 on them: raise one again only if this PR's new lines reintroduce it); and, in incremental mode, the
-findings in the bodies of my earlier reviews (`reviews[].body` with my login). An outdated thread
+findings in the bodies of my earlier reviews (`reviews[].body` with my login); in any mode,
+everything the author declined (step 2c). An outdated thread
 (`isOutdated`) only covers the same problem on the same code, not a different one on rewritten lines.
 
 **Which angles run** is decided by these rules, never by how small or simple the diff looks.
