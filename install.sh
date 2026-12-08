@@ -67,6 +67,11 @@ prefix_rule(pattern = ["gh", "pr", ["view", "diff"]])
 prefix_rule(pattern = ["gh", "repo", "view"])
 prefix_rule(pattern = ["gh", "api", "user", "--jq", ".login"])
 prefix_rule(pattern = ["git", "fetch"])
+# RTK rewrites these commands before Codex evaluates their sandbox permissions.
+prefix_rule(pattern = ["rtk", "gh", "pr", ["view", "diff"]])
+prefix_rule(pattern = ["rtk", "gh", "repo", "view"])
+prefix_rule(pattern = ["rtk", "gh", "api", "user", "--jq", ".login"])
+prefix_rule(pattern = ["rtk", "git", "fetch"])
 prefix_rule(pattern = [["pr-review-post", "pr-threads", "pr-tools-config"]])
 RULES
   say "Codex rules: ${CODEX_HOME:-$HOME/.codex}/rules/pr-tools.rules"
