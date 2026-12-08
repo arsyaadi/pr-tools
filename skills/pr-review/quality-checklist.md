@@ -103,14 +103,20 @@ confirm), don't stay silent: raise it as a question nit, `Why X instead of Y?`, 
   does. → A precise name.
 - **[nit]** A comment that restates what the code does. → Simplify the code and drop it; keep
   comments for why.
-- **[must]** A comment, TODO or doc that this PR makes wrong. → Update or remove it.
+- **[must]** A comment, TODO or kept doc (see Docs) that this PR makes wrong. → Update or remove it.
 
 ## Docs
 
 Tests are angle F's (`testing-checklist.md`), not this checklist's.
 
+A **kept doc** is one the repo keeps in sync with the code: the README, the rule files (CLAUDE.md,
+AGENTS.md, CONTRIBUTING.md, `.ai/rules/`, `.cursor/rules/` and the like), and the docs those files
+link to or say to update. Read the rule files to know which. Any other doc (a `docs/` folder no
+rule file points to, plans, designs, dated notes) is the team's own: never flag it as stale or
+missing, as a finding or a nit.
+
 - **[must]** A change to how something is built, configured, run or used, with no update to the
-  README/docs that describe it, when the repo keeps such docs. → Update them in this PR.
+  kept doc that describes it. → Update it in this PR.
 
 ## Dependencies and config (only when the diff touches manifests, lockfiles, CI, env or config files)
 
