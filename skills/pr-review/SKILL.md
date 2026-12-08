@@ -357,11 +357,22 @@ results when there are any.
 
 Smells from angle C and nits from angle F are labelled `nit (non-blocking)`. They are P3, not
 scored, and never block the merge. The label marks them; it doesn't move them: they are placed like
-any finding (step 7), inline on their line. Drop a nit only when it sits on the same line as a
-scored finding, contradicts the summary's stated intent or a written repo rule, is on the
-already-raised list, or is pre-existing or on lines this PR didn't touch. Step 4's drop list is for
-scored findings: "no written repo rule asks for it" is what makes a smell a nit, not a reason to
-drop it. A test-gap nit from F is never style.
+any finding (step 7), inline on their line.
+
+Drop a nit when it sits on the same line as a scored finding, contradicts the summary's stated
+intent or a written repo rule, is on the already-raised list, or is pre-existing or on lines this PR
+didn't touch. Also drop:
+
+- Pure style that no written repo rule asks for: naming, a shadowed name, formatting, how an
+  expression is written (a ternary, an inline call, keyed or positional access), and duplication
+  below the checklist's 3+ repeats. A smell with a concrete cost stays (a function past the
+  checklist's size limits, a hidden failure, code in the wrong layer, a re-implemented helper). A
+  test-gap nit from F is never style.
+- In an incremental review, a nit on lines that answer one of my earlier comments (the author's
+  fix): step 2c judges the fix; don't nitpick it.
+
+Post at most 3 nits per review, the ones with the most concrete cost first (test gaps and hidden
+failures before layout and naming), and drop the rest.
 
 ## 6. Check, then show me before posting
 
