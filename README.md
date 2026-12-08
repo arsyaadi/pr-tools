@@ -131,7 +131,8 @@ grades:
 
 A rule violation is scored like a bug: the rule has to really exist and cover the line, and a
 measured value like cognitive complexity over 15 has to hold. Judgment calls become non-blocking
-nits, at most 15 from the quality pass and 10 from the tests pass.
+nits. Style no written rule asks for (naming, formatting, small duplication) is dropped, nits on
+the author's fixes to earlier comments are skipped, and at most 3 nits are posted per review.
 
 To submit, use the menu bar, or run this in a terminal (GitHub's own "Finish your review" box drops
 the summary the agent wrote):
